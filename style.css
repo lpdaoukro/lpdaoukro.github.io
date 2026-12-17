@@ -1054,3 +1054,52 @@ tr.sg-manque td:first-child { color: #B91C1C; }
 /* v3.22 : consultation d'une classe hors de sa charge */
 .bandeau-charge { background: #EEF4FB; color: #1E3A5F; border: 1px solid #BFD3EA; border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; font-weight: 600; }
 html[data-theme=sombre] .bandeau-charge { background: #1C2B3D; color: #CFE0F5; border-color: #2F4A6B; }
+
+/* v3.24 : documents administratifs */
+.dc-texte { background: var(--gris-clair); border-radius: 8px; padding: 10px 12px; margin-top: 6px; line-height: 1.5; font-size: .92rem; }
+.dc-ed { margin-top: 10px; border-top: 1px dashed var(--bord); padding-top: 8px; }
+.dc-ed textarea { width: 100%; line-height: 1.5; }
+#impression .doc-adm { font-family: "Times New Roman", Georgia, serif; color: #000; position: relative; min-height: 270mm; display: flex; flex-direction: column; }
+#impression .doc-adm .da-entete { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10mm; align-items: start; font-size: 9pt; text-align: center; line-height: 1.3; }
+#impression .doc-adm .da-entete b { display: block; font-size: 9.5pt; }
+#impression .doc-adm .da-entete span { display: block; }
+#impression .doc-adm .da-trait { width: 22mm; border-top: 1px solid #000; margin: 1.2mm auto; }
+#impression .doc-adm .da-d img { height: 18mm; display: block; margin: 0 auto 1mm; }
+#impression .doc-adm .da-titre { text-align: center; font-size: 17pt; font-weight: 700; text-decoration: underline; letter-spacing: .5px; margin: 20mm 0 14mm; }
+#impression .doc-adm .da-corps { font-size: 13pt; line-height: 1.75; text-align: justify; padding: 0 6mm; }
+#impression .doc-adm .da-corps p { margin: 0 0 5mm; text-indent: 10mm; }
+#impression .doc-adm .da-fait { text-align: right; font-size: 12.5pt; margin: 8mm 6mm 4mm 0; }
+#impression .doc-adm .da-bas { display: flex; justify-content: space-between; align-items: flex-end; padding: 0 6mm; margin-bottom: auto; }
+#impression .doc-adm .da-qr { width: 40mm; font-size: 7pt; text-align: center; color: #333; } #impression .doc-adm .da-qr span { display: block; margin-top: 1mm; }
+#impression .doc-adm .da-signe { width: 72mm; text-align: center; font-size: 12.5pt; }
+#impression .doc-adm .da-signe > div:first-child { font-weight: 700; text-decoration: underline; }
+#impression .doc-adm .da-sg { position: relative; height: 34mm; }
+#impression .doc-adm .da-sg img { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-height: 30mm; max-width: 60mm; }
+#impression .doc-adm .da-sg .da-cachet { opacity: .85; transform: translate(-75%, -50%) rotate(-8deg); max-height: 32mm; }
+#impression .doc-adm .off-pied { margin-top: 10mm; }
+#impression .doc-adm.da-filigrane::after { content: attr(data-filigrane); position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-size: 80pt; font-weight: 800;
+  color: rgba(192, 0, 0, .13); transform: rotate(-30deg); pointer-events: none; font-family: Arial, sans-serif; }
+@media print { @page docadm { size: A4; margin: 12mm 14mm; } #impression .page.doc-adm { page: docadm; min-height: 268mm; } }
+
+/* v3.24 : équipe de classe (professeur principal) */
+.eq-classes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.eq-classes a { border: 1px solid var(--bord); border-radius: 999px; padding: 4px 12px; text-decoration: none; background: var(--carte, #fff); font-weight: 600; font-size: .9rem; }
+.eq-classes a.actif { background: var(--bleu); color: #fff; border-color: var(--bleu); }
+.eq-tete .alerte { margin-top: 8px; }
+.eq-epingles { background: #FFF8DB; border: 1px solid #F0DC8A; border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; }
+.eq-epingles > div { margin-top: 4px; }
+.eq-fil { max-height: 58vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 6px 2px; }
+.eq-msg { max-width: 82%; background: var(--carte, #fff); border: 1px solid var(--bord); border-radius: 12px 12px 12px 3px; padding: 7px 10px; align-self: flex-start; }
+.eq-msg.eq-moi { align-self: flex-end; background: #E3F0FB; border-color: #C5DDF3; border-radius: 12px 12px 3px 12px; }
+.eq-msg.epingle { box-shadow: inset 3px 0 0 #E0B000; }
+.eq-qui { font-size: .78rem; font-weight: 700; color: var(--bleu); } .eq-qui span { font-weight: 400; color: var(--gris); }
+.eq-txt { margin-top: 2px; white-space: normal; word-wrap: break-word; }
+.eq-eleve { display: inline-block; margin-top: 4px; font-size: .85rem; background: var(--vert-clair); color: #075E3A; border-radius: 999px; padding: 2px 10px; text-decoration: none; font-weight: 600; }
+.eq-pin { background: none; border: 0; color: var(--gris); font-size: .75rem; cursor: pointer; padding: 2px 0 0; display: block; }
+.eq-ecrire textarea { width: 100%; }
+.eq-conv { cursor: pointer; } .eq-conv:hover { border-color: var(--bleu2); }
+.eq-cibles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2px 10px; margin: 4px 0; }
+.eq-suivi { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 10px; margin: 6px 0; font-size: .9rem; }
+.eq-close { opacity: .65; }
+html[data-theme=sombre] .eq-msg.eq-moi { background: #1C2B3D; border-color: #2F4A6B; }
+html[data-theme=sombre] .eq-epingles { background: #3A3216; border-color: #5C4E1D; }

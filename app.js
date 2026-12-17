@@ -287,7 +287,7 @@ function redimensionnerPhoto(fichier) {
 
 /* ================= BOÎTE À SUGGESTIONS (v2.5) ================= */
 let SUGG_PAGE = '';
-const VERSION_SITE = '3.22';
+const VERSION_SITE = '3.24';
 /* ================= NOTIFICATIONS SUR LE TÉLÉPHONE (v2.6, Firebase) ================= */
 // configuration publique du projet Firebase (faite pour être dans le site) ; la clé privée reste dans Apps Script
 const FIREBASE_CFG = { apiKey: 'AIzaSyDVRNmLz5ph73vf2a9vFhd2RVni8H9swt0', authDomain: 'lpdaoukro-notification.firebaseapp.com', projectId: 'lpdaoukro-notification',
@@ -581,8 +581,8 @@ async function dessinerEnfant(z) {
   z.innerHTML = '<div class="chargement">Chargement…</div>';
   const D = await api('parentEleve', { id: PAR.enfant }), O = PAR.onglet;
   const nm = ((PAR.moi || {}).v313 || {}).messagesNonLus || 0;
-  const ong = [['notes', '📝 Notes'], ['cahier', '📘 Cahier de textes'], ['absences', '⏰ Absences'], ['messages', '✉ Messages' + (nm ? ` <span class="pastille-n">${nm}</span>` : '')], ['frais', '💰 Frais'], ['bulletins', '📄 Bulletins']];
-  { const OF = D.off || {}, cache = { notes: OF.notes, cahier: OF.cahier, absences: OF.absences, messages: OF.messages, frais: OF.finances && OF.recus, bulletins: OF.bulletins };   // v3.18
+  const ong = [['notes', '📝 Notes'], ['cahier', '📘 Cahier de textes'], ['absences', '⏰ Absences'], ['messages', '✉ Messages' + (nm ? ` <span class="pastille-n">${nm}</span>` : '')], ['frais', '💰 Frais'], ['bulletins', '📄 Bulletins'], ['documents', '🗂 Documents']];
+  { const OF = D.off || {}, cache = { notes: OF.notes, cahier: OF.cahier, absences: OF.absences, messages: OF.messages, frais: OF.finances && OF.recus, bulletins: OF.bulletins, documents: OF.documents || typeof ongletDocsParent !== 'function' };   // v3.18
     for (let i = ong.length - 1; i >= 0; i--) if (cache[ong[i][0]]) ong.splice(i, 1);
     if (!ong.length) { z.innerHTML = '<div class="info">Aucune information disponible pour le moment.</div>'; return; }
     if (!ong.some(o => o[0] === O)) { PAR.onglet = ong[0][0]; return dessinerEnfant(z); } }
@@ -593,6 +593,8 @@ async function dessinerEnfant(z) {
     h += '<p class="aide">Seules les notes approuvées par les professeurs apparaissent. La moyenne indiquée est celle de la matière, sur 20.</p>';
   } else if (O === 'cahier') {
     h += typeof cahierParentHtml === 'function' ? cahierParentHtml(D.cahier) : '';
+  } else if (O === 'documents') {
+    h += '<div id="par-doc"></div>';
   } else if (O === 'messages') {
     h += '<div id="par-msg"></div>';
   } else if (O === 'absences') {
@@ -611,6 +613,7 @@ async function dessinerEnfant(z) {
   z.innerHTML = h;
   $$('[data-po]', z).forEach(b => b.onclick = () => { PAR.onglet = b.dataset.po; dessinerEnfant(z); });
   if (O === 'messages' && typeof ongletMessagesParent === 'function') ongletMessagesParent($('#par-msg'), PAR.enfant);
+  if (O === 'documents' && typeof ongletDocsParent === 'function') ongletDocsParent($('#par-doc'), PAR.enfant);   // v3.24
   if (O === 'absences' && typeof brancherJustifParent === 'function') brancherJustifParent(z, PAR.enfant, ((PAR.moi || {}).v313 || {}).motifsJustif || ['Maladie', 'Cas familial', 'Convocation', 'Autre']);
   $$('[data-recu]', z).forEach(b => b.onclick = async () => { try { imprimerRecu(await api('parentRecu', { numero: b.dataset.recu })); } catch (e) { toast(e.message, 6000); } });
   $$('[data-bul]', z).forEach(b => b.onclick = async () => {
@@ -781,6 +784,8 @@ const PAGES = {
   'ma-fiche':      { titre: 'Ma fiche', roles: ['intervenant', 'censeur', 'admin'], si: () => S.session.profil.intervenant || role() === 'intervenant', fn: pageMaFiche },
   'courrier':      { titre: 'Courrier', roles: ['admin', 'directeur', 'assistante', 'censeur', 'comptable', 'educateur'], fn: c => pageCourrier(c) },
   'autorisations': { titre: 'Autorisations d\'absence', roles: ['admin', 'directeur', 'censeur', 'educateur', 'comptable', 'intervenant', 'gardien', 'assistante', 'reprographe'], fn: (c, a) => pageAutorisations(c, a) },
+  'documents':     { titre: 'Documents administratifs', roles: ['admin', 'directeur', 'censeur', 'educateur', 'comptable', 'intervenant', 'gardien', 'assistante', 'reprographe'], fn: (c, a) => pageDocuments(c, a) },   // v3.24
+  'equipe':        { titre: 'Équipe de classe', roles: ['intervenant', 'censeur', 'admin', 'directeur'], fn: (c, a) => pageEquipe(c, a) },   // v3.24
   'signataires':   { titre: 'Signataires', roles: ['admin'], fn: c => pageSignataires(c) },
   'rubriques':     { titre: 'Rubriques', roles: ['admin'], fn: c => pageRubriques(c) },
   'repro':         { titre: 'Reprographie', roles: ['admin', 'directeur', 'censeur', 'educateur', 'comptable', 'intervenant', 'assistante', 'reprographe'], fn: (c, a) => pageRepro(c, a) },
@@ -868,10 +873,10 @@ const GROUPES_MENU = [   // v3.16 : un menu par grand domaine
   { id: 'accueil', titre: '🏠 Accueil', pages: ['direction', 'ma-fiche', 'vie', 'agent-mois', 'honneur', 'sondages'] },
   { id: 'secretariat', titre: '📬 Secrétariat', pages: ['courrier', 'agenda'] },
   { id: 'eleves', titre: '🎓 Élèves', pages: ['eleves', 'effectifs', 'appel', 'absences', 'discipline', 'archives'] },
-  { id: 'notes', titre: '📝 Pédagogie', pages: ['notes', 'cahier', 'repro', 'bulletins', 'calendrier-conseils'] },
+  { id: 'notes', titre: '📝 Pédagogie', pages: ['notes', 'cahier', 'equipe', 'repro', 'bulletins', 'calendrier-conseils'] },
   { id: 'parents', titre: '👨‍👩‍👧 Parents', pages: ['parents-com', 'familles'] },
   { id: 'securite', titre: '🛡 Accueil et sécurité', pages: ['controle', 'visiteurs', 'cartes', 'signalements'] },
-  { id: 'personnel', titre: '👨‍🏫 Personnel', pages: ['pointage', 'arrivees', 'autorisations', 'tableau', 'intervenants', 'rattrapages', 'reclamations', 'paiement', 'personnel'] },
+  { id: 'personnel', titre: '👨‍🏫 Personnel', pages: ['pointage', 'arrivees', 'autorisations', 'documents', 'tableau', 'intervenants', 'rattrapages', 'reclamations', 'paiement', 'personnel'] },
   { id: 'atelier', titre: '🔧 Atelier', pages: ['tp', 'atelier', 'inventaire', 'demandes-mo', 'stock-mo', 'prets', 'securite', 'rapports-atelier'] },
   { id: 'stages', titre: '🤝 Stages et entreprises', pages: ['stages'] },
   { id: 'finances', titre: '💰 Finances', pages: ['caisse', 'finances', 'rames'] },
@@ -902,6 +907,7 @@ function menu() {
 function afficher() {
   const pg0 = (location.hash.slice(2) || '').split('/');
   if (pg0[0] === 'signaler' || pg0[0] === 'suivi') return pageSignalPublic(pg0[0], decodeURIComponent(pg0[1] || ''));
+  if (pg0[0] === 'verifier') return pageVerifierDoc(decodeURIComponent(pg0[1] || ''));   // v3.24 : QR des documents administratifs
   if (pg0[0] === 'carte' && (!S.session || S.session.parent || !['admin', 'directeur', 'censeur', 'educateur', 'comptable', 'intervenant', 'gardien'].includes(role()))) return pageCartePublique(decodeURIComponent(pg0[1] || ''));   // v3.12
   if ((pg0[0] === 'equipement' || pg0[0] === 'mallette') && !S.session) stock.ecrire('hash_en_attente', location.hash);
   if (pg0[0] === 'pointer') {
