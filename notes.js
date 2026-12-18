@@ -63,13 +63,18 @@ function noteEffective(v, idEl) {
   return a.zero ? 0 : Math.round(Math.min(v.bareme, Math.max(0, parseFloat(String(n).replace(',', '.')) + a.pts)) * 100) / 100;
 }
 function moyenneMatiere(evals, idEl) {
-  let p = 0, q = 0;
+  let p = 0, q = 0, r = 0;
   evals.forEach(v => {
     let n = noteEffective(v, idEl); if (n === undefined || n === '' || n === 'NN') return;
     if (n === 'ABS') { if (absJustifiee(idEl, v.date)) return; n = 0; }
-    p += (+n) / v.bareme * 20 * v.coef; q += v.coef;
+    p += (+n) / v.bareme * 20 * v.coef; q += v.coef; r += v.bareme * v.coef;
   });
-  return q ? p / q : null;
+  if (!q) return null;
+  // v3.25 : bonus sur le total des points et sur la moyenne de la matière (semestre)
+  const BM = (REF_J && REF_J.ajustements && REF_J.ajustements.bonusMat) || {}, P = REF_J && REF_J.params;
+  const b = P ? (BM[evals[0].m + '|' + semDe(evals[0].date, P)] || {})[idEl] : null;
+  let m = p / q; if (b) { if (b.t && r) m += b.t * 20 / r; m = Math.min(20, Math.max(0, m + (b.m || 0))); }
+  return m;
 }
 function noteAffichee(v, idEl) {
   const n = v.notes[idEl], a = ajDe(v, idEl);
@@ -159,7 +164,7 @@ async function pageNotes(c) {
     $('#n-retour').onclick = e => { e.preventDefault(); liste(); };
     if ($('#n-nouv')) $('#n-nouv').onclick = () => { st.ev = null; vueEval(); };
     $('#n-fiche').onclick = () => imprimerFicheNotes(m, ev, el, st.sem, app);
-    if ($('#n-aj')) $('#n-aj').onclick = () => panneauAjustement(m, el, async () => { ref = await chargerRefNotes(st.classe); vueMatiere(); });
+    if ($('#n-aj')) $('#n-aj').onclick = () => panneauAjustement(Object.assign({}, m, { sem: st.sem }), el, async () => { ref = await chargerRefNotes(st.classe); vueMatiere(); });
     $('#n-ajl').onclick = () => listeAjustements(m, async () => { ref = await chargerRefNotes(st.classe); vueMatiere(); });
     if ($('#n-app')) $('#n-app').onclick = () => vueAppreciations();
     $$('[data-ev]', c).forEach(x => x.onclick = () => { st.ev = ev.find(y => y.id === x.dataset.ev); vueEval(); });
@@ -1019,32 +1024,35 @@ function panneauAjustement(m, eleves, apres) {
   const MOT = { SANCTION: ['🚫 Tricherie', '🗣 Bavardage', '📵 Téléphone en classe', '📄 Devoir non fait', '😤 Perturbation du cours'], BONUS: ['🙋 Belle participation', '🤝 Entraide', '💡 Bonne initiative', '✨ Travail soigné', '📈 Progrès remarquable', '🎤 Exposé réussi'] };
   MOT.AVERTISSEMENT = MOT.SANCTION; MOT.ZERO = ['🚫 Tricherie avérée'];
   const st = { type: 'SANCTION', pts: 1, motif: '', cible: 'PRECEDENTE', sel: new Set() };
+  const PTS = () => st.type === 'BONUS' && st.cible === 'MOYENNE' ? [0.25, 0.5, 0.75, 1, 1.5, 2] : [0.5, 1, 1.5, 2, 3, 4, 5];
   const d = document.createElement('div'); d.className = 'modale'; document.body.appendChild(d);
   const fermer = () => d.remove();
   const dessiner = () => {
     d.innerHTML = `<div class="modale-boite"><button class="modale-x" id="aj-x">✕</button><h2 style="margin-top:0">± Sanction / bonus — ${esc(m.matiere)} · ${esc(m.classe)}</h2>
       <div class="aj-types">${[['SANCTION', '➖ Retrait'], ['BONUS', '➕ Bonus'], ['AVERTISSEMENT', '⚠ Avertissement'], ['ZERO', '🚫 Note à 0']].map(([k, l]) => `<button class="${st.type === k ? 'actif' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
-      ${st.type === 'SANCTION' || st.type === 'BONUS' ? `<label>Points (sur le barème de la note)</label><div class="aj-pts">${[0.5, 1, 1.5, 2, 3, 4, 5].map(p => `<button class="${st.pts === p ? 'actif' : ''}" data-p="${p}">${st.type === 'BONUS' ? '+' : '−'}${String(p).replace('.', ',')}</button>`).join('')}</div>` : ''}
+      ${st.type === 'BONUS' ? `<label>Le bonus s'ajoute à</label><div class="aj-types">${[['PRECEDENTE', 'La note précédente'], ['SUIVANTE', 'La note suivante'], ['TOTAL', 'Le total des points'], ['MOYENNE', 'La moyenne']].map(([k, l]) => `<button class="${st.cible === k ? 'actif' : ''}" data-c="${k}">${l}</button>`).join('')}</div>
+        ${st.cible === 'TOTAL' ? `<p class="aide">Ajouté à la somme des notes de la matière du semestre ${m.sem || ''} (au plus +5 par semestre). Ex. 36/60 + 3 = 39/60 : la moyenne passe de 12 à 13.</p>` : st.cible === 'MOYENNE' ? `<p class="aide">Ajouté directement à la moyenne de la matière du semestre ${m.sem || ''} (au plus +2 par semestre, jamais au-delà de 20).</p>` : ''}` : ''}
+      ${st.type === 'SANCTION' || st.type === 'BONUS' ? `<label>Points${st.type === 'BONUS' && st.cible === 'MOYENNE' ? ' (sur la moyenne /20)' : st.type === 'BONUS' && st.cible === 'TOTAL' ? ' (sur le total des points)' : ' (sur le barème de la note)'}</label><div class="aj-pts">${PTS().map(p => `<button class="${st.pts === p ? 'actif' : ''}" data-p="${p}">${st.type === 'BONUS' ? '+' : '−'}${String(p).replace('.', ',')}</button>`).join('')}</div>` : ''}
       ${st.type === 'AVERTISSEMENT' ? '<p class="aide">Sans retrait de points. Au 3e avertissement dans la matière, l\'application vous proposera une sanction.</p>' : ''}
       <label>Motif</label><div class="aj-motifs">${MOT[st.type].map(x => `<button class="${st.motif === x.replace(/^\S+\s/, '') ? 'actif' : ''}" data-m="${esc(x.replace(/^\S+\s/, ''))}">${esc(x)}</button>`).join('')}</div>
       <input id="aj-mot" maxlength="150" placeholder="ou motif libre" value="${MOT[st.type].some(x => x.replace(/^\S+\s/, '') === st.motif) ? '' : esc(st.motif)}">
-      ${st.type === 'SANCTION' || st.type === 'BONUS' ? `<label>S'applique à</label><div class="aj-types">${[['PRECEDENTE', 'La note précédente'], ['SUIVANTE', 'La note suivante']].map(([k, l]) => `<button class="${st.cible === k ? 'actif' : ''}" data-c="${k}">${l}</button>`).join('')}</div>` : ''}
+      ${st.type === 'SANCTION' ? `<label>S'applique à</label><div class="aj-types">${[['PRECEDENTE', 'La note précédente'], ['SUIVANTE', 'La note suivante']].map(([k, l]) => `<button class="${st.cible === k ? 'actif' : ''}" data-c="${k}">${l}</button>`).join('')}</div>` : ''}
       ${st.type === 'ZERO' ? '<p class="aide">La dernière note saisie de l\'élève dans cette matière est ramenée à 0.</p>' : ''}
       ${st.type !== 'BONUS' ? '<label class="case"><input type="checkbox" id="aj-sig"> Signaler aussi à la vie scolaire (incident de discipline)</label>' : ''}
-      <label>Élève(s) ${st.type === 'BONUS' ? '<a href="#" id="aj-tous" class="aide">tout sélectionner</a>' : ''}</label>
+      <label>Élève(s) ${st.type === 'BONUS' ? `<button type="button" class="btn petit secondaire" id="aj-tous">${st.sel.size === eleves.length ? '✖ Tout décocher' : '✅ Toute la classe'}</button>` : ''}</label>
       <div class="aj-eleves">${eleves.map(e => `<label class="${st.sel.has(e.id) ? 'sel' : ''}"><input type="checkbox" value="${e.id}" ${st.sel.has(e.id) ? 'checked' : ''}> ${esc(e.nom)} ${esc(e.prenoms)}</label>`).join('')}</div>
       <div class="actions"><button class="btn vert" id="aj-ok">Enregistrer (${st.sel.size})</button></div></div>`;
     $('#aj-x', d).onclick = fermer; d.onclick = ev => { if (ev.target === d) fermer(); };
-    $$('[data-t]', d).forEach(b => b.onclick = () => { st.type = b.dataset.t; st.motif = ''; if (st.type === 'ZERO' && st.sel.size > 1) st.sel = new Set([...st.sel].slice(0, 1)); dessiner(); });
+    $$('[data-t]', d).forEach(b => b.onclick = () => { st.type = b.dataset.t; st.motif = ''; if (st.type !== 'BONUS' && ['TOTAL', 'MOYENNE'].includes(st.cible)) st.cible = 'PRECEDENTE'; if (st.type === 'ZERO' && st.sel.size > 1) st.sel = new Set([...st.sel].slice(0, 1)); dessiner(); });
     $$('[data-p]', d).forEach(b => b.onclick = () => { st.pts = +b.dataset.p; dessiner(); });
-    $$('[data-c]', d).forEach(b => b.onclick = () => { st.cible = b.dataset.c; dessiner(); });
+    $$('[data-c]', d).forEach(b => b.onclick = () => { st.cible = b.dataset.c; if (!PTS().includes(st.pts)) st.pts = PTS()[1]; dessiner(); });
     $$('[data-m]', d).forEach(b => b.onclick = () => { st.motif = b.dataset.m; dessiner(); });
     $('#aj-mot', d).oninput = e => { st.motif = e.target.value; };
     $$('.aj-eleves input', d).forEach(i => i.onchange = () => { if (st.type === 'ZERO') st.sel.clear(); if (i.checked) st.sel.add(i.value); else st.sel.delete(i.value); dessiner(); });
-    if ($('#aj-tous', d)) $('#aj-tous', d).onclick = ev => { ev.preventDefault(); eleves.forEach(e => st.sel.add(e.id)); dessiner(); };
+    if ($('#aj-tous', d)) $('#aj-tous', d).onclick = ev => { ev.preventDefault(); if (st.sel.size === eleves.length) st.sel.clear(); else eleves.forEach(e => st.sel.add(e.id)); dessiner(); };
     $('#aj-ok', d).onclick = async () => {
       if (!st.sel.size) return toast('Choisissez au moins un élève.'); if (!st.motif.trim()) return toast('Choisissez ou écrivez le motif.');
-      const q = { id_matiere: m.id, eleves: [...st.sel], type: st.type, points: st.pts, motif: st.motif, cible: st.cible, signaler: !!($('#aj-sig', d) && $('#aj-sig', d).checked) };
+      const q = { id_matiere: m.id, eleves: [...st.sel], type: st.type, points: st.pts, motif: st.motif, cible: st.cible, semestre: m.sem, signaler: !!($('#aj-sig', d) && $('#aj-sig', d).checked) };
       try { const r = await envoyerAjustement(q); toast(r.message, 6000); fermer();
         for (const p of r.propositions || []) {
           if (confirm(`${p.nom} a reçu ${p.n} avertissements en ${m.matiere}.\n\nRetirer 1 point sur sa note précédente ? (Annuler = garder les avertissements)`)) {
